@@ -1,0 +1,37 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Base image updates for Coflnet services. A repository opts in with a renovate.json that extends github>Coflnet/.github//renovate/service and is listed in Coflnet/fleet renovate/bundle/config.yaml. Merging deploys the service.",
+  "extends": ["config:recommended", "docker:pinDigests", ":semanticCommits"],
+  "enabledManagers": ["dockerfile"],
+  "labels": ["dependencies"],
+  "timezone": "Europe/Berlin",
+  "automergeSchedule": ["* 9-16 * * *"],
+  "separateMinorPatch": true,
+  "automergeType": "pr",
+  "platformAutomerge": false,
+  "internalChecksFilter": "strict",
+  "minimumReleaseAge": "1 day",
+  "minimumReleaseAgeBehaviour": "timestamp-required",
+  "packageRules": [
+    {
+      "description": "Registries other than Docker Hub report no release date, so a wait cannot be proven: open the pull request at once and never merge it automatically.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["/^[^/]+[.:][^/]*\\//", "!/^(index\\.)?docker\\.io\\//"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
+      "description": "Pinning keeps the image that is used today, so it needs no wait.",
+      "matchUpdateTypes": ["pinDigest"],
+      "minimumReleaseAge": null
+    },
+    {
+      "description": "Merge patch releases and rebuilds of Docker Hub images on their own once they are a day old and the pull request checks passed. Only for tags with a full x.y.z version: a refresh of a tag like 24-alpine can bring a whole new release. 0.x versions make no stability promise. The wait is enforced at lookup; statusCheckWhen avoids a status that stays pending (Coflnet/fleet#251).",
+      "matchDatasources": ["docker"],
+      "matchUpdateTypes": ["patch", "digest"],
+      "matchPackageNames": ["/^(index\\.)?docker\\.io\\//", "/^[^.:/]+$/", "/^[^.:/]+\\/[^/]+$/", "!/coflnet/", "!/muehlhansfl/", "!/ekwav/"],
+      "matchCurrentValue": "/^v?[1-9]\\d*\\.\\d+\\.\\d+/",
+      "statusCheckWhen": { "minimumReleaseAge": "never" },
+      "automerge": true
+    }
+  ]
+}

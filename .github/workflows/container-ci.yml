@@ -7,8 +7,8 @@
 #    Their signal/cleanup jobs run there too (hosted minutes are billed for private repos);
 #    public/external repos default to GitHub-hosted runners for every job.
 # 2. Pull requests never push an image or signal deployment. A Dockerfile
-#    stage named `test` is selected when present; otherwise the final image is
-#    built without being loaded or pushed for backward compatibility.
+#    stage named `test` is built first when present; the final image is always
+#    built too, without being loaded or pushed (forks: only if there is no test stage).
 # 3. Images from non-PR runs are pushed to ghcr.io/coflnet/<repo> — private by default,
 #    readable only by the cluster's ghcr-read token (OpenBao).
 # 4. GitHub mints a cryptographically signed OIDC JWT (RS256) and
@@ -243,6 +243,30 @@ jobs:
           cache-from: type=gha
           # a build with the private SkyAIFinder sources exports no cache: the cache of a public repository is readable by its pull requests
           cache-to: ${{ secrets.SKYAIFINDER_TOKEN == '' && 'type=gha,mode=min,ignore-error=true' || '' }}
+
+      # The test stage is not the image that ships, so a broken base image or package install in the final
+      # stage would only show up after the merge. The builder already holds the layers built above when the
+      # build args match, so keep them in sync. No cache-to: it would replace the test stage's cache.
+      # Pull requests from forks get no secrets and keep the test stage only.
+      - name: Build final image without pushing
+        if: ${{ steps.build-target.outputs.target != '' && github.event.pull_request.head.repo.full_name == github.repository }}
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ inputs.context }}
+          file: /tmp/ci-dockerfile/Dockerfile
+          platforms: ${{ inputs.platforms }}
+          push: false
+          build-args: |
+            NODE_USE_ENV_PROXY=1
+            APP_VERSION=${{ github.sha }}
+            NUGET_USERNAME=${{ secrets.NUGET_USERNAME }}
+            NUGET_PASSWORD=${{ secrets.NUGET_PASSWORD }}
+            NUXT_UI_PRO_LICENSE=${{ secrets.NUXT_UI_PRO_LICENSE }}
+            HF_TOKEN=${{ secrets.HF_TOKEN }}
+            ${{ inputs.pass_changed_files && format('CHANGED_FILES={0}', steps.changed.outputs.files) || '' }}
+            ${{ secrets.SKYAIFINDER_TOKEN != '' && 'SKYAIFINDER_ENABLED=1' || '' }}
+          secrets: ${{ secrets.SKYAIFINDER_TOKEN != '' && format('skyaifinder_token={0}', secrets.SKYAIFINDER_TOKEN) || '' }}
+          cache-from: type=gha
 
       - name: Set up Trivy
         if: ${{ github.event_name != 'pull_request' && inputs.scan_with_trivy }}

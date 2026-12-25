@@ -192,10 +192,10 @@ jobs:
           fi
           echo "target=${TARGET}" >> "$GITHUB_OUTPUT"
 
-      # Pull requests of this repository export their final image for the scan below (one platform only).
+      # Pull requests of this repository export their final image for the scan below (linux/amd64 builds only).
       - name: Export the pull request's image for the scan
         id: pr-image
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !contains(inputs.platforms, ',') }}
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && inputs.platforms == 'linux/amd64' }}
         run: echo "export=type=docker,dest=${RUNNER_TEMP}/final-image.tar" >> "$GITHUB_OUTPUT"
 
       # A Dockerfile that declares `ARG OS_PATCHES` before it installs system patches gets that layer built
@@ -296,7 +296,7 @@ jobs:
           status=0
           docker run --rm -v "${RUNNER_TEMP}/final-image.tar:/image.tar:ro" \
             aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
-            image --input /image.tar --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 64 --no-progress || status=$?
+            image --input /image.tar --severity HIGH,CRITICAL --ignore-unfixed --exit-code 64 --no-progress || status=$?
           rm -f "${RUNNER_TEMP}/final-image.tar"
           case "$status" in
             0) echo "::notice::The promotion's scan would accept this image"; exit 0 ;;

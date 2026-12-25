@@ -8,7 +8,8 @@
 #    public/external repos default to GitHub-hosted runners for every job.
 # 2. Pull requests never push an image or signal deployment. A Dockerfile
 #    stage named `test` is built first when present; the final image is always
-#    built too, without being loaded or pushed (forks: only if there is no test stage).
+#    built too, without being pushed (forks: only if there is no test stage), and
+#    scanned like in 6. A finding warns; it fails Renovate's pull requests.
 # 3. Images from non-PR runs are pushed to ghcr.io/coflnet/<repo> — private by default,
 #    readable only by the cluster's ghcr-read token (OpenBao).
 # 4. GitHub mints a cryptographically signed OIDC JWT (RS256) and
@@ -191,6 +192,18 @@ jobs:
           fi
           echo "target=${TARGET}" >> "$GITHUB_OUTPUT"
 
+      # Pull requests of this repository export their final image for the scan below (one platform only).
+      - name: Export the pull request's image for the scan
+        id: pr-image
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !contains(inputs.platforms, ',') }}
+        run: echo "export=type=docker,dest=${RUNNER_TEMP}/final-image.tar" >> "$GITHUB_OUTPUT"
+
+      # A Dockerfile that declares `ARG OS_PATCHES` before it installs system patches gets that layer built
+      # anew every day instead of an older one from the cache.
+      - name: Name today's system patches
+        id: os-patches
+        run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
       - name: Inject NODE_USE_ENV_PROXY into Dockerfile
         run: |
           # Replicates the in-cluster Buildah behavior: inject
@@ -225,12 +238,14 @@ jobs:
           target: ${{ steps.build-target.outputs.target }}
           push: ${{ github.event_name != 'pull_request' && !inputs.scan_with_trivy }}
           load: ${{ github.event_name != 'pull_request' && inputs.scan_with_trivy }}
+          outputs: ${{ steps.build-target.outputs.target == '' && steps.pr-image.outputs.export || '' }}
           tags: |
             ${{ steps.ghcr-tag.outputs.image }}:${{ steps.ghcr-tag.outputs.tag_sha }}
             ${{ steps.ghcr-tag.outputs.image }}:${{ steps.ghcr-tag.outputs.tag_branch }}
           build-args: |
             NODE_USE_ENV_PROXY=1
             APP_VERSION=${{ github.sha }}
+            OS_PATCHES=${{ steps.os-patches.outputs.date }}
             NUGET_USERNAME=${{ secrets.NUGET_USERNAME }}
             NUGET_PASSWORD=${{ secrets.NUGET_PASSWORD }}
             NUXT_UI_PRO_LICENSE=${{ secrets.NUXT_UI_PRO_LICENSE }}
@@ -256,9 +271,11 @@ jobs:
           file: /tmp/ci-dockerfile/Dockerfile
           platforms: ${{ inputs.platforms }}
           push: false
+          outputs: ${{ steps.pr-image.outputs.export }}
           build-args: |
             NODE_USE_ENV_PROXY=1
             APP_VERSION=${{ github.sha }}
+            OS_PATCHES=${{ steps.os-patches.outputs.date }}
             NUGET_USERNAME=${{ secrets.NUGET_USERNAME }}
             NUGET_PASSWORD=${{ secrets.NUGET_PASSWORD }}
             NUXT_UI_PRO_LICENSE=${{ secrets.NUXT_UI_PRO_LICENSE }}
@@ -267,6 +284,27 @@ jobs:
             ${{ secrets.SKYAIFINDER_TOKEN != '' && 'SKYAIFINDER_ENABLED=1' || '' }}
           secrets: ${{ secrets.SKYAIFINDER_TOKEN != '' && format('skyaifinder_token={0}', secrets.SKYAIFINDER_TOKEN) || '' }}
           cache-from: type=gha
+
+      # The promotion refuses an image with fixable HIGH or CRITICAL vulnerabilities, so a merge would not go
+      # live. Same scanner and options as there (without its few accepted exceptions). People get a warning;
+      # Renovate's pull requests fail, because they would merge by themselves.
+      - name: Scan the final image like the promotion does
+        if: ${{ steps.pr-image.outputs.export != '' }}
+        env:
+          BY_RENOVATE: ${{ github.event.pull_request.user.login == 'coflnet-renovate-broker[bot]' }}
+        run: |
+          status=0
+          docker run --rm -v "${RUNNER_TEMP}/final-image.tar:/image.tar:ro" \
+            aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            image --input /image.tar --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 64 --no-progress || status=$?
+          rm -f "${RUNNER_TEMP}/final-image.tar"
+          case "$status" in
+            0) echo "::notice::The promotion's scan would accept this image"; exit 0 ;;
+            64) message="The promotion will refuse this image: fixable HIGH or CRITICAL vulnerabilities, see the log of this step" ;;
+            *) message="The image scan did not finish (exit ${status})" ;;
+          esac
+          if [ "$BY_RENOVATE" = true ]; then echo "::error::${message}"; exit 1; fi
+          echo "::warning::${message}"
 
       - name: Set up Trivy
         if: ${{ github.event_name != 'pull_request' && inputs.scan_with_trivy }}

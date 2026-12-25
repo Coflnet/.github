@@ -35,7 +35,7 @@
       "minimumReleaseAge": null
     },
     {
-      "description": ".NET images pinned as <major.minor>-<os>@sha256, for example 10.0-noble: within such a tag Microsoft only ships .NET patch releases and OS fixes. Looked up in the catalogue above; the tag itself never changes, so a new .NET version is not offered.",
+      "description": ".NET images pinned as <major.minor>-<os>@sha256, for example 10.0-noble: within such a tag Microsoft ships .NET patch releases and OS fixes, and for sdk also newer SDK feature bands (build stage only, covered by the pull request build). Looked up in the catalogue above; the tag itself never changes, so a new .NET version is not offered.",
       "matchPackageNames": ["/^mcr\\.microsoft\\.com\\/dotnet\\/(aspnet|sdk|runtime|runtime-deps)$/"],
       "matchCurrentValue": "/^\\d+\\.\\d+-(noble(-chiseled)?(-extra)?|alpine\\d+\\.\\d+(-extra)?)$/",
       "overrideDatasource": "custom.mcr-tags",

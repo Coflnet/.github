@@ -8,7 +8,7 @@
 #    public/external repos default to GitHub-hosted runners for every job.
 # 2. Pull requests never push an image or signal deployment. A Dockerfile
 #    stage named `test` is built first when present; the final image is always
-#    built too, without being loaded or pushed (fork pull requests: test stage only).
+#    built too, without being loaded or pushed (forks: only if there is no test stage).
 # 3. Images from non-PR runs are pushed to ghcr.io/coflnet/<repo> — private by default,
 #    readable only by the cluster's ghcr-read token (OpenBao).
 # 4. GitHub mints a cryptographically signed OIDC JWT (RS256) and

@@ -1,0 +1,63 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Base image updates for Coflnet services. A repository opts in with a renovate.json that extends github>Coflnet/.github//renovate/service and is listed in Coflnet/fleet renovate/bundle/config.yaml. Merging deploys the service.",
+  "extends": ["config:recommended", "docker:pinDigests", ":semanticCommits"],
+  "enabledManagers": ["dockerfile"],
+  "labels": ["dependencies"],
+  "timezone": "Europe/Berlin",
+  "automergeSchedule": ["* 9-16 * * *"],
+  "separateMinorPatch": true,
+  "automergeType": "pr",
+  "platformAutomerge": false,
+  "internalChecksFilter": "strict",
+  "minimumReleaseAge": "1 day",
+  "minimumReleaseAgeBehaviour": "timestamp-required",
+  "customDatasources": {
+    "mcr-tags": {
+      "description": "Microsoft's registry reports no dates, its public catalogue does: lastModifiedDate is when the tag was last pushed. Multi-platform tags only.",
+      "defaultRegistryUrlTemplate": "https://mcr.microsoft.com/api/v1/catalog/{{replace '^mcr.microsoft.com/' '' packageName}}/tags?reg=mar",
+      "format": "json",
+      "transformTemplates": [
+        "{\"releases\": [$[manifestType in [\"application/vnd.docker.distribution.manifest.list.v2+json\", \"application/vnd.oci.image.index.v1+json\"]].{\"version\": name, \"digest\": digest, \"releaseTimestamp\": lastModifiedDate}]}"
+      ]
+    }
+  },
+  "packageRules": [
+    {
+      "description": "Registries other than Docker Hub report no release date, so a wait cannot be proven: open the pull request at once and never merge it automatically.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["/^[^/]+[.:][^/]*\\//", "!/^(index\\.)?docker\\.io\\//"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
+      "description": "Pinning keeps the image that is used today, so it needs no wait.",
+      "matchUpdateTypes": ["pinDigest"],
+      "minimumReleaseAge": null
+    },
+    {
+      "description": ".NET images pinned as <major.minor>-<os>@sha256, for example 10.0-noble: within such a tag Microsoft ships .NET patch releases and OS fixes, and for sdk also newer SDK feature bands (build stage only, covered by the pull request build). Looked up in the catalogue above; the tag itself never changes, so a new .NET version is not offered.",
+      "matchPackageNames": ["/^mcr\\.microsoft\\.com\\/dotnet\\/(aspnet|sdk|runtime|runtime-deps)$/"],
+      "matchCurrentValue": "/^\\d+\\.\\d+-(noble(-chiseled)?(-extra)?|alpine\\d+\\.\\d+(-extra)?)$/",
+      "overrideDatasource": "custom.mcr-tags",
+      "minimumReleaseAgeBehaviour": "timestamp-required",
+      "versioning": "exact"
+    },
+    {
+      "description": "Merge those .NET refreshes on their own once they are a day old and the pull request checks passed. The wait is enforced at lookup; statusCheckWhen avoids a status that stays pending (Coflnet/fleet#251).",
+      "matchDatasources": ["custom.mcr-tags"],
+      "matchUpdateTypes": ["digest"],
+      "statusCheckWhen": { "minimumReleaseAge": "never" },
+      "automerge": true
+    },
+    {
+      "description": "The same for patch releases and rebuilds of Docker Hub images. The tag must name a full version and an OS version (24.24.0-alpine3.25, 1.2.3-trixie-slim): 24-alpine can bring a whole new release, and 24.24.0-alpine moved from Alpine 3.24 to 3.25 in a rebuild. 0.x versions make no stability promise. A new OS version is not offered, change it by hand.",
+      "matchDatasources": ["docker"],
+      "matchUpdateTypes": ["patch", "digest"],
+      "matchDepTypes": ["stage", "final"],
+      "matchPackageNames": ["/^(index\\.)?docker\\.io\\//", "/^[^.:/]+$/", "/^[^.:/]+\\/[^/]+$/", "!/coflnet/", "!/muehlhansfl/", "!/ekwav/"],
+      "matchCurrentValue": "/^[1-9]\\d*\\.\\d+\\.\\d+-(alpine\\d+\\.\\d+|(slim-)?(bookworm|trixie|jammy|noble)(-slim)?)$/",
+      "statusCheckWhen": { "minimumReleaseAge": "never" },
+      "automerge": true
+    }
+  ]
+}

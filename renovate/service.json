@@ -64,6 +64,14 @@
       "matchCurrentValue": "/^[1-9]\\d*\\.\\d+\\.\\d+-(alpine\\d+\\.\\d+|(slim-)?(bookworm|trixie|jammy|noble)(-slim)?)$/",
       "statusCheckWhen": { "minimumReleaseAge": "never" },
       "automerge": true
+    },
+    {
+      "description": "Our own base image (Coflnet/aspnet). It is tested and scanned before it is published, and its base has already waited a day.",
+      "matchDatasources": ["docker"],
+      "matchUpdateTypes": ["digest"],
+      "matchPackageNames": ["ghcr.io/coflnet/aspnet"],
+      "minimumReleaseAge": null,
+      "automerge": true
     }
   ]
 }

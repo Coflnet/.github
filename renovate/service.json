@@ -35,6 +35,22 @@
       "minimumReleaseAge": null
     },
     {
+      "description": "The Dockerfile syntax line only selects the build tool; pinning it would deploy the service for every new release of that tool.",
+      "matchDepTypes": ["syntax"],
+      "enabled": false
+    },
+    {
+      "description": "Developer tools of AneScraper are not deployed, but every merge deploys the service.",
+      "matchFileNames": ["tools/ChromeSessionBenchmark/**", "tools/local-ci-runner/**"],
+      "enabled": false
+    },
+    {
+      "description": "A new Ubuntu release has to match the .NET runtime stage, change it by hand.",
+      "matchPackageNames": ["ubuntu"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
       "description": "nginx: offer stable lines only (even minor version, 1.30 or 1.32); the odd ones are the development line.",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["/(^|\\/)nginx(-unprivileged)?$/"],

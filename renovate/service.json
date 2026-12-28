@@ -40,14 +40,14 @@
       "enabled": false
     },
     {
-      "description": "Developer tools are not deployed, but every merge deploys the service.",
-      "matchFileNames": ["tools/**"],
+      "description": "Developer tools of AneScraper are not deployed, but every merge deploys the service.",
+      "matchFileNames": ["tools/ChromeSessionBenchmark/**", "tools/local-ci-runner/**"],
       "enabled": false
     },
     {
-      "description": "A new Ubuntu or Debian release has to match the other stages, change it by hand.",
-      "matchPackageNames": ["ubuntu", "debian"],
-      "matchUpdateTypes": ["major", "minor"],
+      "description": "A new Ubuntu release has to match the .NET runtime stage, change it by hand.",
+      "matchPackageNames": ["ubuntu"],
+      "matchUpdateTypes": ["major"],
       "enabled": false
     },
     {

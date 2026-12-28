@@ -35,6 +35,22 @@
       "minimumReleaseAge": null
     },
     {
+      "description": "The Dockerfile syntax line only selects the build tool; pinning it would deploy the service for every new release of that tool.",
+      "matchDepTypes": ["syntax"],
+      "enabled": false
+    },
+    {
+      "description": "Developer tools are not deployed, but every merge deploys the service.",
+      "matchFileNames": ["tools/**"],
+      "enabled": false
+    },
+    {
+      "description": "A new Ubuntu or Debian release has to match the other stages, change it by hand.",
+      "matchPackageNames": ["ubuntu", "debian"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
+    },
+    {
       "description": "nginx: offer stable lines only (even minor version, 1.30 or 1.32); the odd ones are the development line.",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["/(^|\\/)nginx(-unprivileged)?$/"],
